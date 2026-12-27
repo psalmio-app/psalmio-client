@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.6.0 – 27.12.2026
+
+- **Neu in `psalmio mcp`: Titelbilder.** `get_video_frames` zeigt dem Assistenten
+  bis zu sechs Standbilder aus dem Video, `set_event_cover` und
+  `set_agenda_item_cover` setzen ein Standbild, die Vorlage oder den Standard der
+  Gemeinde. Ein Bild, das schon jemand gewählt hat, bleibt ohne `replace_chosen`
+  stehen; `cover_source` steht jetzt in den Listen.
+- Bibliothek und Kommandozeile sind unverändert.
+- Braucht Psalmio vom 27.12.2026 oder neuer; ältere antworten auf die neuen
+  Wege mit 403.
+
 ## 0.5.0 – 01.10.2026
 
 Auf Wunsch von Tim Fast (Videotechnik der MBG Lemgo): Bei Nachfeiern arbeitet die

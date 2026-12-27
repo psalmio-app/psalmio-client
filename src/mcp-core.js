@@ -9,7 +9,7 @@
  *
  * Ein Werkzeug ist `{ name, description, inputSchema, annotations, run }`.
  * `run(args, kontext)` bekommt die geprüfte Eingabe und gibt
- * `{ text, isError? }` zurück.
+ * `{ text, bilder?, isError? }` zurück – `bilder` als `{ data, mimeType }` in Base64.
  */
 
 const readline = require('node:readline');
@@ -76,7 +76,10 @@ function wertMaengel(feld, wert, name) {
 
 const rpcFehler = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const rpcErgebnis = (id, result) => ({ jsonrpc: '2.0', id, result });
-const ergebnis = ({ text, isError }) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) });
+const ergebnis = ({ text, bilder = [], isError }) => ({
+  content: [{ type: 'text', text }, ...bilder.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }))],
+  ...(isError ? { isError: true } : {}),
+});
 
 /**
  * Ein Server als reine Funktion: eine Nachricht hinein, eine Antwort heraus

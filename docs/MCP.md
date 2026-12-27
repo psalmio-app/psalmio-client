@@ -26,6 +26,7 @@ Berechtigung „KI-Agent“ ist eine feste Liste von Wegen:
 |---|---|
 | Gottesdienste, Beiträge, Transkripte, Neuigkeiten, Termine, Statistik und Dateien **lesen** | Mitglieder, Konten, Beitrittsanfragen, Einladungen, Anmeldungen zu Terminen, der Shop |
 | Titel, Datum und Ort eines Gottesdienstes **ändern**; Titel, Mitwirkende, Kategorie, Thema, Leitvers, Themen und Zeiten eines Beitrags | **Löschen** – nichts, nie; Archivieren, Verarbeitung anstoßen, YouTube, ChurchTools-Import, Beiträge anlegen oder umsortieren |
+| **Titelbilder** von Gottesdiensten und Beiträgen setzen | Eigene Bilder hochladen, Titelbilder von Sammlungen und Kategorien |
 | Aufnahmen **hochladen** (nie über eine vorhandene) | Einstellungen der Gemeinde, Zugangsdaten, API-Schlüssel |
 | Neuigkeiten **anlegen** (nur mit dem Schlüssel eines Admins) | Neuigkeiten ändern, anpinnen, löschen; Umfragen und Anmeldungen |
 
@@ -43,7 +44,7 @@ Argument (Argumente stehen für jeden Benutzer des Rechners in der
 Prozessliste). Statt `PSALMIO_API_KEY` geht auch `--key-file <datei>`.
 
 ```bash
-npm install -g github:psalmio-app/psalmio-client#v0.4.0   # oder eine neuere Fassung
+npm install -g github:psalmio-app/psalmio-client#v0.6.0   # oder eine neuere Fassung
 ```
 
 ### Claude Desktop
@@ -66,7 +67,7 @@ Windows: `%APPDATA%\Claude\`):
 }
 ```
 
-Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.4.0", "mcp"]`.
+Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.6.0", "mcp"]`.
 
 ### Claude Code
 
@@ -118,6 +119,9 @@ Adresse oder Schlüssel endet der Server sofort mit Rückgabewert 64.
 | `list_agenda_items` | Die Beiträge (Ablauf) eines Gottesdienstes |
 | `update_agenda_item` | Titel, Mitwirkende, Kategorie, Thema, Leitvers, Themen, Anfang und Ende eines Beitrags |
 | `get_transcript` | Das Transkript eines Beitrags |
+| `get_video_frames` | Bis zu sechs Standbilder aus dem Video ansehen, um ein Titelbild auszusuchen (seit 0.6.0) |
+| `set_event_cover` | Titelbild eines Gottesdienstes: Standbild, Vorlage oder Standard der Gemeinde (seit 0.6.0) |
+| `set_agenda_item_cover` | Dasselbe für einen Beitrag (seit 0.6.0) |
 | `get_event_files` | Welche Dateien im Speicher liegen, mit Download-Adressen |
 | `upload_recording` | Eine Aufnahme hochladen (Pfad auf dem Rechner des Servers, in Teilen bis 15 GB) |
 | `create_news` | Eine Neuigkeit anlegen – erscheint sofort bei allen Mitgliedern, mit Push-Benachrichtigung |
@@ -128,6 +132,13 @@ Die Antworten sind knapp und als Text: Listen als eine JSON-Zeile je Eintrag,
 Einzelnes als JSON. Ein Fehler von Psalmio kommt als Werkzeug-Fehler mit
 Meldung, `error_code` und Status – `Fehler: … [RECORDING_ALREADY_EXISTS] (HTTP 409)` –,
 damit der Assistent reagieren kann, statt zu raten.
+
+Titelbilder: `cover_source` in den Listen sagt, woher das Bild kommt. Bei
+`standard` folgt es der Regel der Gemeinde; alles andere hat jemand gewählt, und
+das ersetzen die Werkzeuge nur mit `replace_chosen`. Für viele auf einmal, etwa
+„gib allen Predigten im November ein gutes Bild“, sieht sich der Assistent je
+Beitrag ein paar Stellen an und setzt die beste. Das braucht Psalmio vom
+27.12.2026 oder neuer.
 
 `upload_recording` kann bei großen Dateien lange dauern; viele Clients brechen
 ein Werkzeug nach einer Weile ab. Der Server meldet Fortschritt

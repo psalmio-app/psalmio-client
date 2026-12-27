@@ -3,7 +3,7 @@
  *
  * Damit hängt eine Gemeinde einen KI-Assistenten (Claude Desktop, Claude Code,
  * jeden anderen MCP-Client) an ihre Mediathek: über die Gottesdienste gehen,
- * Stammdaten pflegen, Transkripte lesen, Aufnahmen hochladen, Neuigkeiten
+ * Stammdaten und Titelbilder pflegen, Transkripte lesen, Aufnahmen hochladen, Neuigkeiten
  * anlegen, Termine und Statistik lesen. Jeder Aufruf geht mit dem API-Key der
  * Gemeinde an `https://<gemeinde>.psalmio.de`; der Key braucht dort die
  * Berechtigung „KI-Agent“ (Einstellungen → API-Schlüssel). Was der Key nicht
@@ -45,11 +45,11 @@ const DATUM = 'Tag als JJJJ-MM-TT';
 
 const EVENT_FELDER = [
   'event_id', 'title', 'event_date', 'kind', 'location', 'event_category', 'visibility',
-  'published', 'processed', 'audio_processing_complete', 'archived',
+  'published', 'processed', 'audio_processing_complete', 'archived', 'cover_source',
 ];
 const BEITRAG_FELDER = [
   'id', 'agenda_index', 'type', 'title', 'participants', 'agenda_subtype', 'topic', 'key_verse', 'themes',
-  'start_time', 'end_time', 'duration', 'active', 'has_transcript',
+  'start_time', 'end_time', 'duration', 'active', 'has_transcript', 'cover_source',
 ];
 const TERMIN_FELDER = ['id', 'title', 'subtitle', 'start_at', 'end_at', 'all_day'];
 
@@ -61,6 +61,15 @@ const abfrage = (werte) => {
   const text = q.toString();
   return text ? `?${text}` : '';
 };
+
+// Titelbilder: cover_source „standard“ folgt der Regel der Gemeinde, alles andere hat jemand gewählt
+const COVER_FELDER = {
+  mode: { type: 'string', enum: ['frame', 'template', 'standard'], description: 'frame: Standbild aus dem Video bei seconds; template: aus der Vorlage der Gemeinde gezeichnet; standard: zurück zur Regel der Gemeinde' },
+  seconds: { type: 'number', description: 'Nur für frame: Sekunde ab Aufnahmebeginn, vorher mit get_video_frames ansehen' },
+  replace_chosen: { type: 'boolean', description: 'Auch ein Bild ersetzen, das schon jemand gewählt hat (cover_source nicht „standard“) – nur auf ausdrückliche Bitte' },
+};
+const FRAMES_HOECHSTENS = 6;
+const BILD_HOECHSTENS = 2 * 1024 * 1024;
 
 const WERKZEUGE = [
   {
@@ -200,6 +209,85 @@ const WERKZEUGE = [
       const result = await api.request(ctx.config, 'get', `/api/v1/agenda-items/${args.agenda_item_id}/transcript?format=json`, undefined, ctx.deps);
       if (!result.ok) return fehler(result);
       return { text: `Transkript (${result.data?.filename ?? 'ohne Namen'}):\n\n${result.data?.text ?? ''}` };
+    },
+  },
+  {
+    name: 'get_video_frames',
+    description:
+      `Standbilder aus dem Video eines Gottesdienstes ansehen, bis zu ${FRAMES_HOECHSTENS} Stellen auf einmal – um ein Titelbild auszusuchen. `
+      + 'Zeiten in Sekunden ab Aufnahmebeginn; wo ein Beitrag beginnt und endet, sagt list_agenda_items. Ändert nichts.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        event_id: EVENT_ID,
+        seconds: { type: 'array', items: { type: 'number' }, description: `Stellen in Sekunden ab Aufnahmebeginn, höchstens ${FRAMES_HOECHSTENS}` },
+      },
+      required: ['event_id', 'seconds'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+    async run(args, ctx) {
+      const stellen = args.seconds;
+      if (!stellen.length || stellen.length > FRAMES_HOECHSTENS || stellen.some((s) => s < 0)) {
+        return { text: `seconds: 1 bis ${FRAMES_HOECHSTENS} Stellen, keine unter 0.`, isError: true };
+      }
+      const bilder = [];
+      const zeilenText = [];
+      let gescheitert;
+      // Nacheinander: Jedes Bild kostet den Server einen Griff ins Video
+      for (const sekunde of stellen) {
+        const result = await api.request(ctx.config, 'get', `/api/v1/church-collections/event-frame${abfrage({ event_id: args.event_id, seconds: sekunde })}`, undefined, ctx.deps);
+        const bild = result.ok ? await bildLaden(result.data?.url, ctx.deps) : null;
+        if (bild) {
+          bilder.push(bild);
+          zeilenText.push(`Bild ${bilder.length}: Sekunde ${result.data.seconds}`);
+        } else {
+          gescheitert = result.ok ? { text: 'Fehler: Das Bild ließ sich nicht laden.', isError: true } : fehler(result);
+          zeilenText.push(`Sekunde ${sekunde}: ${gescheitert.text}`);
+        }
+      }
+      if (!bilder.length) return gescheitert;
+      return { text: zeilenText.join('\n'), bilder };
+    },
+  },
+  {
+    name: 'set_event_cover',
+    description:
+      'Das Titelbild eines Gottesdienstes setzen: ein Standbild aus dem Video, die Vorlage der Gemeinde oder zurück zu ihrem Standard. '
+      + 'Es erscheint sofort in der Mediathek. Ein schon gewähltes Bild bleibt ohne replace_chosen stehen.',
+    inputSchema: { type: 'object', properties: { event_id: EVENT_ID, ...COVER_FELDER }, required: ['event_id', 'mode'], additionalProperties: false },
+    annotations: { destructiveHint: true, idempotentHint: true },
+    async run(args, ctx) {
+      const { event_id: eventId, mode, seconds } = args;
+      const nein = await coverHindernis(args, eventPfad(eventId), ctx);
+      if (nein) return nein;
+      const result = mode === 'template'
+        ? await api.request(ctx.config, 'post', '/api/v1/church-collections/event-cover/template', { event_id: eventId }, ctx.deps)
+        : await api.request(ctx.config, 'put', '/api/v1/church-collections/event-cover', { event_id: eventId, mode, ...(mode === 'frame' ? { seconds } : {}) }, ctx.deps);
+      return result.ok ? { text: `Titelbild von Gottesdienst ${eventId} gesetzt (${coverText(args)}).` } : fehler(result);
+    },
+  },
+  {
+    name: 'set_agenda_item_cover',
+    description:
+      'Das Titelbild eines Beitrags setzen: ein Standbild aus dem Video des Gottesdienstes, die Vorlage der Gemeinde oder zurück zu ihrem '
+      + 'Standard. Es erscheint sofort in der Mediathek. Ein schon gewähltes Bild bleibt ohne replace_chosen stehen.',
+    inputSchema: {
+      type: 'object',
+      properties: { agenda_item_id: { type: 'integer', description: 'Kennung des Beitrags (id aus list_agenda_items)' }, ...COVER_FELDER },
+      required: ['agenda_item_id', 'mode'],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true, idempotentHint: true },
+    async run(args, ctx) {
+      const { agenda_item_id: id, mode, seconds } = args;
+      const pfad = `/api/v1/agenda-items/${id}`;
+      const nein = await coverHindernis(args, pfad, ctx);
+      if (nein) return nein;
+      const result = mode === 'standard'
+        ? await api.request(ctx.config, 'put', `${pfad}/thumbnail`, { mode }, ctx.deps)
+        : await api.request(ctx.config, 'post', `${pfad}/thumbnail/${mode}`, mode === 'frame' ? { seconds } : undefined, ctx.deps);
+      return result.ok ? { text: `Titelbild von Beitrag ${id} gesetzt (${coverText(args)}).` } : fehler(result);
     },
   },
   {
@@ -357,6 +445,35 @@ const WERKZEUGE = [
 ];
 
 const eventPfad = (eventId) => `/api/v1/events/${encodeURIComponent(eventId)}`;
+
+const coverText = ({ mode, seconds }) => (mode === 'frame' ? `Standbild bei Sekunde ${seconds}` : { template: 'Vorlage', standard: 'Standard der Gemeinde' }[mode]);
+
+/** Was gegen ein neues Titelbild spricht: keine Stelle genannt, oder jemand hat schon eines gewählt. Sonst null. */
+async function coverHindernis({ mode, seconds, replace_chosen: ersetzen }, pfad, ctx) {
+  if (mode === 'frame' && !(seconds >= 0)) return { text: 'frame braucht seconds – die Stelle vorher mit get_video_frames ansehen.', isError: true };
+  if (ersetzen) return null;
+  const stand = await api.request(ctx.config, 'get', pfad, undefined, ctx.deps);
+  if (!stand.ok) return fehler(stand);
+  const quelle = stand.data?.cover_source;
+  if (quelle === 'standard') return null;
+  return { text: `Hier hat schon jemand ein Titelbild gewählt (cover_source: ${quelle ?? 'unbekannt'}) – es bleibt. Ersetzen nur auf ausdrückliche Bitte, mit replace_chosen.`, isError: true };
+}
+
+/**
+ * Ein Bild aus dem Speicher holen. Die Adresse ist signiert und kommt ohne den
+ * API-Key aus – er geht nur an Psalmio. null, wenn es sich nicht laden lässt.
+ */
+async function bildLaden(adresse, deps) {
+  if (!adresse) return null;
+  try {
+    const antwort = await (deps.fetch || fetch)(adresse, { redirect: 'error', signal: AbortSignal.timeout(deps.timeoutMs || 30_000) });
+    if (!antwort.ok) return null;
+    const daten = Buffer.from(await antwort.arrayBuffer());
+    return daten.length && daten.length <= BILD_HOECHSTENS ? { data: daten.toString('base64'), mimeType: 'image/jpeg' } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Ein gescheiterter Aufruf als Werkzeug-Ergebnis: Meldung und error_code der API, damit der Agent reagieren kann. */
 function fehler(result, vorspann) {

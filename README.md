@@ -125,8 +125,8 @@ Benutzer des Rechners lesbar in der Prozessliste.
 Ein Server nach dem [Model Context Protocol](https://modelcontextprotocol.io)
 über stdin/stdout, für Claude Desktop, Claude Code und jeden anderen
 MCP-Client. Er braucht einen Key mit der Berechtigung **„KI-Agent"** –
-dieselben Umgebungsvariablen wie oben – und bietet zwölf Werkzeuge: Gottesdienste
-und Beiträge lesen und ihre Stammdaten ändern, Transkripte holen, Dateien und
+dieselben Umgebungsvariablen wie oben – und bietet fünfzehn Werkzeuge: Gottesdienste
+und Beiträge lesen, ihre Stammdaten ändern und Titelbilder setzen, Transkripte holen, Dateien und
 Verarbeitungsstand ansehen, Aufnahmen hochladen, eine Neuigkeit anlegen,
 Termine und Hörstatistik lesen.
 
@@ -270,7 +270,7 @@ automatisch die neueste. Wer damit live Gottesdienste steuert, will nicht, dass
 sich zwischen zwei Sonntagen etwas von selbst ändert.
 
 ```bash
-npm install github:psalmio-app/psalmio-client#v0.5.0
+npm install github:psalmio-app/psalmio-client#v0.6.0
 ```
 
 ## Entwicklung
