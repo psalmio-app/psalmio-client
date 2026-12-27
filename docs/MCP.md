@@ -28,6 +28,7 @@ Berechtigung „KI-Agent“ ist eine feste Liste von Wegen:
 | Titel, Datum und Ort eines Gottesdienstes **ändern**; Titel, Mitwirkende, Kategorie, Thema, Leitvers, Themen und Zeiten eines Beitrags | **Löschen** – nichts, nie; Archivieren, Verarbeitung anstoßen, YouTube, ChurchTools-Import, Beiträge anlegen oder umsortieren |
 | **Titelbilder** von Gottesdiensten und Beiträgen setzen | Eigene Bilder hochladen, Titelbilder von Sammlungen und Kategorien |
 | Aufnahmen **hochladen** (nie über eine vorhandene) | Einstellungen der Gemeinde, Zugangsdaten, API-Schlüssel |
+| Bücher der **Bücherei** lesen, eintragen und ändern | Ausleihen und wer ein Buch hat; Bücher herausnehmen |
 | Neuigkeiten **anlegen** (nur mit dem Schlüssel eines Admins) | Neuigkeiten ändern, anpinnen, löschen; Umfragen und Anmeldungen |
 
 Für alles rechts antwortet Psalmio mit 403 – und der Server bietet dafür gar
@@ -44,7 +45,7 @@ Argument (Argumente stehen für jeden Benutzer des Rechners in der
 Prozessliste). Statt `PSALMIO_API_KEY` geht auch `--key-file <datei>`.
 
 ```bash
-npm install -g github:psalmio-app/psalmio-client#v0.6.0   # oder eine neuere Fassung
+npm install -g github:psalmio-app/psalmio-client#v0.7.0   # oder eine neuere Fassung
 ```
 
 ### Claude Desktop
@@ -67,7 +68,7 @@ Windows: `%APPDATA%\Claude\`):
 }
 ```
 
-Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.6.0", "mcp"]`.
+Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.7.0", "mcp"]`.
 
 ### Claude Code
 
@@ -125,6 +126,9 @@ Adresse oder Schlüssel endet der Server sofort mit Rückgabewert 64.
 | `get_event_files` | Welche Dateien im Speicher liegen, mit Download-Adressen |
 | `upload_recording` | Eine Aufnahme hochladen (Pfad auf dem Rechner des Servers, in Teilen bis 15 GB) |
 | `create_news` | Eine Neuigkeit anlegen – erscheint sofort bei allen Mitgliedern, mit Push-Benachrichtigung |
+| `list_library_books` | Die Bücher der Bücherei, mit Suchwort (seit 0.7.0) |
+| `add_library_books` | Bis zu 50 Bücher eintragen, `dry_run` als Probe (seit 0.7.0) |
+| `update_library_book` | Titel, Autor, ISBN, Exemplare, Standort, Beschreibung ändern (seit 0.7.0) |
 | `list_appointments` | Termine aus den freigegebenen Kalendern |
 | `get_statistics` | Hörstatistik der Gemeinde, ohne Personenbezug |
 
@@ -139,6 +143,12 @@ das ersetzen die Werkzeuge nur mit `replace_chosen`. Für viele auf einmal, etwa
 „gib allen Predigten im November ein gutes Bild“, sieht sich der Assistent je
 Beitrag ein paar Stellen an und setzt die beste. Das braucht Psalmio vom
 27.12.2026 oder neuer.
+
+Bücherei: Aus einer Tabelle, etwa „trag diese Liste in die Bücherei ein“, macht
+der Assistent zuerst eine Probe und zeigt, was neu, schon da oder unklar ist.
+Vorhandenes erkennt Psalmio an der ISBN, sonst an Titel und Autor, und lässt es
+unverändert. Das braucht Psalmio vom 27.12.2026 oder neuer, das Modul „Bücherei“
+und den Schlüssel von jemandem, der die Bücherei betreut (Admins immer).
 
 `upload_recording` kann bei großen Dateien lange dauern; viele Clients brechen
 ein Werkzeug nach einer Weile ab. Der Server meldet Fortschritt

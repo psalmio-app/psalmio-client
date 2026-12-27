@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.7.0 – 27.12.2026
+
+- **Neu in `psalmio mcp`: Bücherei.** `list_library_books` liest die Bücher,
+  `add_library_books` trägt bis zu 50 auf einmal ein, etwa aus einer Tabelle
+  (`dry_run` zeigt vorher, was geschähe), `update_library_book` ändert Angaben.
+  Vorhandenes kommt nicht doppelt hinein, Titel und Autor holt Psalmio zur ISBN.
+  Wer was ausgeliehen hat, sieht der Assistent nicht, und herausnehmen kann er nichts.
+- Bibliothek und Kommandozeile sind unverändert.
+- Braucht Psalmio vom 27.12.2026 oder neuer mit eingeschalteter Bücherei; ältere
+  antworten auf die neuen Wege mit 403.
+
 ## 0.6.0 – 27.12.2026
 
 - **Neu in `psalmio mcp`: Titelbilder.** `get_video_frames` zeigt dem Assistenten
