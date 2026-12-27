@@ -35,8 +35,8 @@ const schlafen = (ms, signal) =>
 
 /**
  * Liest ein Manifest: tabulatorgetrennt, erste Zeile Spaltennamen, gebraucht
- * werden `pfad` und `ct_id` (weitere Spalten stören nicht – die Zuordnungsdatei
- * aus einer Bestandsaufnahme lässt sich direkt verwenden). Zeilen ohne `ct_id`
+ * werden `pfad` und `event_id` oder `ct_id` (weitere Spalten stören nicht – die Zuordnungsdatei
+ * aus einer Bestandsaufnahme lässt sich direkt verwenden). Zeilen ohne Kennung
  * werden ausgelassen.
  *
  * @returns {{rows: {filePath: string, eventId: string}[], skipped: number} | {error: string}}
@@ -46,8 +46,8 @@ function parseManifest(text) {
   if (!zeilen.length) return { error: 'Das Manifest ist leer.' };
   const kopf = zeilen[0].split('\t').map((s) => s.trim().toLowerCase());
   const pfadSpalte = kopf.indexOf('pfad');
-  const idSpalte = kopf.indexOf('ct_id');
-  if (pfadSpalte < 0 || idSpalte < 0) return { error: 'Das Manifest braucht die Spalten „pfad" und „ct_id" (tabulatorgetrennt).' };
+  const idSpalte = kopf.includes('event_id') ? kopf.indexOf('event_id') : kopf.indexOf('ct_id');
+  if (pfadSpalte < 0 || idSpalte < 0) return { error: 'Das Manifest braucht die Spalten „pfad" und „event_id" (oder „ct_id"; tabulatorgetrennt).' };
 
   const rows = [];
   let skipped = 0;

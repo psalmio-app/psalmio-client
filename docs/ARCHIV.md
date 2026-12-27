@@ -78,6 +78,9 @@ pfad	ct_id	bemerkung
   kennt Psalmio nicht als Gottesdienst; an ihnen kann keine Aufnahme hängen.
 - **Je Termin genau eine Zeile** – steht ein Termin zweimal da, bricht der Lauf
   mit einem Hinweis ab, bevor etwas hochgeladen wird.
+- Gottesdienste, die es nur in Psalmio gibt, tragen ihre Kennung in der Spalte
+  `event_id` statt `ct_id`. Wie ein KI-Assistent sie aus alten Ablaufplänen
+  anlegt: [`MCP.md`](MCP.md).
 - Zeilen ohne `ct_id` werden ausgelassen. So kann dieselbe Datei auch das
   festhalten, was bewusst nicht mitkommt.
 

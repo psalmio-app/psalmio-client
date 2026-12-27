@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.8.0 – 27.12.2026
+
+- **Neu in `psalmio mcp`: ganze Archive.** `create_event` legt einen Gottesdienst
+  samt Ablauf an, etwa aus einem alten Ablaufplan, den es in der Gemeindesoftware
+  nicht gibt (`dry_run` zeigt vorher, was entstünde; einen vorhandenen verdoppelt
+  es nicht). `upload_recordings` lädt viele Aufnahmen nacheinander im Hintergrund
+  hoch, `get_upload_status` zeigt den Stand.
+- `psalmio batch` und `parseManifest` nehmen neben `ct_id` auch `event_id`.
+- Braucht Psalmio vom 27.12.2026 oder neuer; ältere antworten auf das Anlegen mit 403.
+
 ## 0.7.0 – 27.12.2026
 
 - **Neu in `psalmio mcp`: Bücherei.** `list_library_books` liest die Bücher,

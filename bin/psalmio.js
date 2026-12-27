@@ -46,7 +46,7 @@ Nach einem Abbruch denselben Befehl mit --resume: Es geht nur weiter, wenn unter
 Pfad noch dieselbe Datei liegt. Ohne --resume beginnt der Upload von vorn.
 
 batch lädt ein ganzes Archiv: Manifest tabulatorgetrennt mit den Spalten „pfad" und
-„ct_id", je Termin eine Datei. Vor jeder Datei wird gewartet, bis der Server mit der
+„ct_id" (oder „event_id"), je Termin eine Datei. Vor jeder Datei wird gewartet, bis der Server mit der
 vorigen fertig ist. Der Stand steht in <manifest>.stand.json – abbrechen (Strg+C) und
 später neu starten kostet nichts.
 
@@ -371,7 +371,7 @@ async function stapel(config, manifestPfad, flags) {
   const erledigt = rows.filter((r) => ['done', 'exists', 'unknown'].includes(state[r.eventId]?.status)).length;
   const fehlend = rows.filter((r) => !fs.existsSync(r.filePath));
   const bytes = rows.reduce((summe, r) => summe + (fs.existsSync(r.filePath) ? fs.statSync(r.filePath).size : 0), 0);
-  console.error(`${rows.length} Termine im Manifest (${manifest.skipped} Zeilen ohne ct_id ausgelassen), ${erledigt} schon erledigt, ${(bytes / 1e9).toFixed(1)} GB auf der Platte gefunden.`);
+  console.error(`${rows.length} Termine im Manifest (${manifest.skipped} Zeilen ohne Kennung ausgelassen), ${erledigt} schon erledigt, ${(bytes / 1e9).toFixed(1)} GB auf der Platte gefunden.`);
   // Welche Zeitzone gilt, gehört hingeschrieben: Auf einem Server in UTC meint
   // „22:00-06:00" etwas anderes als auf dem Rechner, an dem es jemand eintippt.
   if (fenster) console.error(`Zeitfenster ${flags.window} in der Zone ${fenster.zone}${flags['window-tz'] ? '' : ' (Zone dieses Rechners)'}.`);

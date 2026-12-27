@@ -11,6 +11,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
@@ -82,6 +84,14 @@ async function mitPsalmio(run) {
       ] });
     }
     if (p === '/api/v1/buecherei/sortiment/b1' && req.method === 'PUT') return json(200, { ...BUECHER[0], ...body });
+    if (req.method === 'POST' && p === '/api/v1/ablauf-import/angaben') {
+      const da = body.datum === '2021-01-03' && !body.trotzdem;
+      return json(200, {
+        event_id: da ? 'alt-1' : body.probe ? null : 'neu-1', schon_da: da, archiv: true,
+        punkte: body.punkte.map((x) => ({ titel: x.titel, musik: x.musik, kategorie: x.kategorie ?? null, mitwirkende: x.mitwirkende.join('; ') || null, lied_verknuepft: false, dauer_sekunden: null })),
+        kategorien: [{ schluessel: 'predigt', name: 'Predigt' }],
+      });
+    }
     if (req.method === 'POST' && p === '/api/v1/news/') return json(200, { id: 'n1', title: body.title, body: body.body });
     if (req.method === 'GET' && p === '/api/v1/consumer/appointments') {
       return json(200, [{ id: 7, title: 'Gemeindefest', start_at: '2026-10-03T14:00:00+02:00', end_at: null, all_day: false, calendar: { id: 1, name: 'Gemeinde' }, location: { name: 'Hof', address: null } }]);
@@ -106,10 +116,12 @@ async function mitPsalmio(run) {
     return json(404, { detail: 'Not Found' });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'psalmio-mcp-'));
   try {
     const config = { baseUrl: `http://127.0.0.1:${server.address().port}`, apiKey: KEY };
-    return await run(createServer(config), z, config);
+    return await run(createServer(config, { stateDir }), z, config);
   } finally {
+    fs.rmSync(stateDir, { recursive: true, force: true });
     server.closeAllConnections?.();
     await new Promise((r) => server.close(r));
   }
@@ -142,8 +154,8 @@ test('tools/list: alle Werkzeuge mit Beschreibung und Schema – und keines, das
   const { result } = await server.handle(anfrage(1, 'tools/list'));
   const namen = result.tools.map((t) => t.name);
   assert.deepEqual(namen, [
-    'check_connection', 'list_events', 'get_event', 'update_event', 'list_agenda_items', 'update_agenda_item',
-    'get_transcript', 'get_video_frames', 'set_event_cover', 'set_agenda_item_cover', 'get_event_files', 'upload_recording', 'create_news', 'list_library_books', 'add_library_books', 'update_library_book', 'list_appointments', 'get_statistics',
+    'check_connection', 'list_events', 'get_event', 'create_event', 'update_event', 'list_agenda_items', 'update_agenda_item',
+    'get_transcript', 'get_video_frames', 'set_event_cover', 'set_agenda_item_cover', 'get_event_files', 'upload_recording', 'upload_recordings', 'get_upload_status', 'create_news', 'list_library_books', 'add_library_books', 'update_library_book', 'list_appointments', 'get_statistics',
   ]);
   for (const werkzeug of result.tools) {
     assert.ok(werkzeug.description.length > 20, werkzeug.name);
@@ -295,6 +307,60 @@ test('create_news legt eine Neuigkeit an; list_appointments und get_statistics g
   });
 });
 
+test('Gottesdienst aus einem Ablaufplan anlegen – Probe, anlegen, kein zweites Mal', async () => {
+  await mitPsalmio(async (server, z) => {
+    const plan = { date: '2021-05-16', time: '10:00', location: 'Haus Nord', items: [{ title: 'Lied', music: true }, { title: 'Predigt', category: 'predigt', participants: ['A. Muster'], duration_minutes: 40 }] };
+    assert.match(text(await aufruf(server, 'create_event', { ...plan, dry_run: true })), /^Probe, nichts angelegt – 2021-05-16, 2 Punkte, Archiv/);
+    assert.equal(z.anfragen.at(-1).body.probe, true);
+    const angelegt = text(await aufruf(server, 'create_event', plan));
+    assert.match(angelegt, /^Angelegt: event_id neu-1/);
+    assert.match(angelegt, /Kategorien der Gemeinde: predigt \(Predigt\)/);
+    assert.deepEqual(z.anfragen.at(-1).body, {
+      datum: '2021-05-16', uhrzeit: '10:00', ort: 'Haus Nord', trotzdem: false, probe: false,
+      punkte: [{ titel: 'Lied', musik: true, mitwirkende: [] }, { titel: 'Predigt', musik: false, kategorie: 'predigt', mitwirkende: ['A. Muster'], dauer_minuten: 40 }],
+    });
+    assert.match(text(await aufruf(server, 'create_event', { ...plan, date: '2021-01-03' })), /^Schon da, nichts angelegt: event_id alt-1/);
+    assert.equal((await aufruf(server, 'create_event', { date: '2021-01-03' })).result.isError, true, 'ohne Ablauf');
+  });
+});
+
+test('viele Aufnahmen im Hintergrund: einreihen, Stand, Vorhandenes bleibt, Erledigtes nicht noch einmal', async () => {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'psalmio-viele-'));
+  const [a, b] = ['a.mp4', 'b.mp4'].map((n) => path.join(ordner, n));
+  fs.writeFileSync(a, crypto.randomBytes(PART + 5));
+  fs.writeFileSync(b, crypto.randomBytes(50));
+  try {
+    await mitPsalmio(async (server, z) => {
+      assert.match(text(await aufruf(server, 'get_upload_status', {})), /Noch nichts/);
+      const fehlt = await aufruf(server, 'upload_recordings', { recordings: [{ event_id: '1', file_path: a }, { event_id: '2', file_path: `${b}.weg` }] });
+      assert.equal(fehlt.result.isError, true);
+      const doppelt = await aufruf(server, 'upload_recordings', { recordings: [{ event_id: '1', file_path: a }, { event_id: '1', file_path: b }] });
+      assert.match(text(doppelt), /genau eine Datei/);
+      assert.equal(z.anfragen.length, 0, 'bis hierher ging nichts hinaus');
+
+      const recordings = [{ event_id: '1', file_path: a }];
+      assert.match(text(await aufruf(server, 'upload_recordings', { recordings })), /^1 Aufnahme\(n\) eingereiht\./);
+      assert.match(text(await aufruf(server, 'get_upload_status', {})), /"running": true/);
+      // Während der erste läuft: der zweite reiht sich an, der erste nicht noch einmal
+      assert.match(text(await aufruf(server, 'upload_recordings', { recordings: [...recordings, { event_id: '2', file_path: b }] })), /^1 Aufnahme\(n\) eingereiht, 1 waren schon/);
+      assert.match(text(await aufruf(server, 'upload_recordings', { recordings: [{ event_id: '1', file_path: b }] })), /schon eine andere Datei/);
+      await server.uploads.fertig();
+
+      const stand = text(await aufruf(server, 'get_upload_status', {}));
+      assert.match(stand, /"running": false/);
+      assert.match(stand, /"event_id":"1","status":"done"/);
+      assert.match(stand, /"event_id":"2","status":"exists"/);
+      assert.equal(z.abgeschlossen.groesse, PART + 5);
+
+      const vorher = z.anfragen.length;
+      assert.match(text(await aufruf(server, 'upload_recordings', { recordings })), /^0 Aufnahme/);
+      assert.equal(z.anfragen.length, vorher);
+    });
+  } finally {
+    fs.rmSync(ordner, { recursive: true, force: true });
+  }
+});
+
 test('Bücherei: suchen, aus einer Liste eintragen – erst als Probe –, ändern', async () => {
   await mitPsalmio(async (server, z) => {
     const liste = text(await aufruf(server, 'list_library_books', { search: 'kinder' }));
@@ -380,7 +446,7 @@ test('psalmio mcp: eine JSON-RPC-Nachricht je Zeile, nur JSON-RPC auf stdout, de
   assert.deepEqual(antworten.map((a) => a.id), [1, null, 2]);
   assert.equal(antworten[0].result.protocolVersion, '2025-06-18');
   assert.equal(antworten[1].error.code, -32700);
-  assert.equal(antworten[2].result.tools.length, 18);
+  assert.equal(antworten[2].result.tools.length, 21);
   assert.match(err, /psalmio mcp bereit – https:\/\/gemeinde\.psalmio\.de/);
   assert.doesNotMatch(out + err, new RegExp(KEY));
 });

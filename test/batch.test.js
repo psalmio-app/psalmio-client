@@ -75,6 +75,10 @@ test('Manifest: derselbe Termin zweimal ist ein Fehler – und alle Doppelten st
   assert.match(ergebnis.error, /9550/);
 });
 
+test('Manifest: event_id geht wie ct_id – für Gottesdienste, die es nur in Psalmio gibt', () => {
+  assert.deepEqual(client.parseManifest('event_id\tpfad\n5f0c-11\t/a.mp4\n').rows, [{ filePath: '/a.mp4', eventId: '5f0c-11' }]);
+});
+
 test('Manifest: ohne die Spalten pfad und ct_id geht nichts', () => {
   assert.match(client.parseManifest('datei;id\nx;1\n').error, /pfad/);
 });

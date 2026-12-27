@@ -45,7 +45,7 @@ Argument (Argumente stehen für jeden Benutzer des Rechners in der
 Prozessliste). Statt `PSALMIO_API_KEY` geht auch `--key-file <datei>`.
 
 ```bash
-npm install -g github:psalmio-app/psalmio-client#v0.7.0   # oder eine neuere Fassung
+npm install -g github:psalmio-app/psalmio-client#v0.8.0   # oder eine neuere Fassung
 ```
 
 ### Claude Desktop
@@ -68,7 +68,7 @@ Windows: `%APPDATA%\Claude\`):
 }
 ```
 
-Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.7.0", "mcp"]`.
+Ohne globale Installation: `"command": "npx", "args": ["-y", "github:psalmio-app/psalmio-client#v0.8.0", "mcp"]`.
 
 ### Claude Code
 
@@ -116,6 +116,7 @@ Adresse oder Schlüssel endet der Server sofort mit Rückgabewert 64.
 | `check_connection` | Verbindung prüfen, nennt die Gemeinde |
 | `list_events` | Gottesdienste auflisten – Zeitraum (`from`, `to`), Suchwort im Titel, `include_archived`, `limit` |
 | `get_event` | Einen Gottesdienst mit allen Stammdaten und Verarbeitungsstand |
+| `create_event` | Einen Gottesdienst samt Ablauf anlegen, `dry_run` als Probe (seit 0.8.0) |
 | `update_event` | Titel, Datum, Ort ändern |
 | `list_agenda_items` | Die Beiträge (Ablauf) eines Gottesdienstes |
 | `update_agenda_item` | Titel, Mitwirkende, Kategorie, Thema, Leitvers, Themen, Anfang und Ende eines Beitrags |
@@ -125,6 +126,8 @@ Adresse oder Schlüssel endet der Server sofort mit Rückgabewert 64.
 | `set_agenda_item_cover` | Dasselbe für einen Beitrag (seit 0.6.0) |
 | `get_event_files` | Welche Dateien im Speicher liegen, mit Download-Adressen |
 | `upload_recording` | Eine Aufnahme hochladen (Pfad auf dem Rechner des Servers, in Teilen bis 15 GB) |
+| `upload_recordings` | Viele Aufnahmen hintereinander, im Hintergrund (seit 0.8.0) |
+| `get_upload_status` | Wie weit `upload_recordings` ist (seit 0.8.0) |
 | `create_news` | Eine Neuigkeit anlegen – erscheint sofort bei allen Mitgliedern, mit Push-Benachrichtigung |
 | `list_library_books` | Die Bücher der Bücherei, mit Suchwort (seit 0.7.0) |
 | `add_library_books` | Bis zu 50 Bücher eintragen, `dry_run` als Probe (seit 0.7.0) |
@@ -154,8 +157,32 @@ und den Schlüssel von jemandem, der die Bücherei betreut (Admins immer).
 ein Werkzeug nach einer Weile ab. Der Server meldet Fortschritt
 (`notifications/progress`), und bricht der Upload ab, liegt neben der Datei
 dieselbe Merkdatei wie bei `psalmio upload` – auf der Kommandozeile setzt
-`psalmio upload <datei> --event <id> --resume` fort. Ganze Archive gehören
-ohnehin zu `psalmio batch`, nicht zu einem Assistenten.
+`psalmio upload <datei> --event <id> --resume` fort.
+
+## Ein Archiv ohne Termine in der Gemeindesoftware
+
+Für Aufnahmen aus der Zeit, bevor die Gemeinde ihre Abläufe in ChurchTools
+führte: Der Assistent liest die alten Ablaufpläne selbst (PDF, Word, Foto,
+Tabelle – was er öffnen kann), legt je Plan mit `create_event` einen Gottesdienst
+an und lädt danach mit `upload_recordings` die Aufnahmen dazu. Zum Beispiel:
+
+> Lies die Ablaufpläne in ~/Archiv/2021, zeig mir drei als Probe, leg nach meinem
+> Ja alle an und lade die passenden Aufnahmen aus ~/Archiv/Video hoch, nur nachts.
+
+- Einen Gottesdienst, den es schon gibt, legt Psalmio nicht noch einmal an,
+  sondern nennt dessen `event_id`: derselbe Tag, und Uhrzeit und Ort widersprechen
+  nicht. Bei zwei Gottesdiensten am selben Tag deshalb die Uhrzeit mitgeben.
+- Hochgeladen wird eine Datei nach der anderen, die nächste erst, wenn Psalmio die
+  vorige verarbeitet hat – wie bei `psalmio batch`.
+- Das läuft, solange der Client offen ist. Der Stand liegt unter `~/.psalmio/`;
+  schickt der Assistent dieselbe Liste noch einmal, geht es dort weiter.
+- Wer eine Kommandozeile hat, nimmt für Tage oder Wochen besser `psalmio batch`:
+  Der Assistent schreibt das Manifest mit den Spalten `event_id` und `pfad`.
+- Ohne Ablaufplan geht es nicht: Ein Gottesdienst braucht mindestens einen Punkt.
+  „Gottesdienst“ über die ganze Länge genügt.
+
+Alles bleibt unveröffentlicht, bis es jemand im Editor geprüft hat. Das braucht
+Psalmio vom 27.12.2026 oder neuer.
 
 ## Fremder Text
 

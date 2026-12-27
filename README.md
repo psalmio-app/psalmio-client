@@ -78,7 +78,7 @@ psalmio batch zuordnung.tsv --window 22:00-06:00      # dann laufen lassen
 psalmio batch zuordnung.tsv --window 22:00-06:00 --window-tz Europe/Berlin   # auf einem Server in UTC
 ```
 
-Das Manifest ist tabulatorgetrennt mit den Spalten `pfad` und `ct_id` (weitere
+Das Manifest ist tabulatorgetrennt mit den Spalten `pfad` und `ct_id` (oder `event_id`, weitere
 stören nicht), je Termin genau eine Datei. Liegen die Dateien auf diesem Rechner
 woanders als im Manifest: `--root-from /mnt/nas --root-to /Volumes/Videoteam`.
 
@@ -125,9 +125,9 @@ Benutzer des Rechners lesbar in der Prozessliste.
 Ein Server nach dem [Model Context Protocol](https://modelcontextprotocol.io)
 über stdin/stdout, für Claude Desktop, Claude Code und jeden anderen
 MCP-Client. Er braucht einen Key mit der Berechtigung **„KI-Agent"** –
-dieselben Umgebungsvariablen wie oben – und bietet achtzehn Werkzeuge: Gottesdienste
-und Beiträge lesen, ihre Stammdaten ändern und Titelbilder setzen, Transkripte holen, Dateien und
-Verarbeitungsstand ansehen, Aufnahmen hochladen, eine Neuigkeit anlegen,
+dieselben Umgebungsvariablen wie oben – und bietet einundzwanzig Werkzeuge: Gottesdienste
+und Beiträge lesen, alte Gottesdienste aus Ablaufplänen anlegen, ihre Stammdaten ändern und Titelbilder setzen, Transkripte holen, Dateien und
+Verarbeitungsstand ansehen, Aufnahmen hochladen (auch viele hintereinander), eine Neuigkeit anlegen,
 die Bücherei aus einer Tabelle füllen, Termine und Hörstatistik lesen.
 
 ```json
@@ -270,7 +270,7 @@ automatisch die neueste. Wer damit live Gottesdienste steuert, will nicht, dass
 sich zwischen zwei Sonntagen etwas von selbst ändert.
 
 ```bash
-npm install github:psalmio-app/psalmio-client#v0.7.0
+npm install github:psalmio-app/psalmio-client#v0.8.0
 ```
 
 ## Entwicklung
